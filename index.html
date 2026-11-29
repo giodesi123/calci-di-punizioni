@@ -1,0 +1,1494 @@
+{
+  "name": "punizioni-3d",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "lint": "oxlint",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/three": "^0.187.0",
+    "lucide-react": "^1.84.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tailwindcss": "^4.3.5",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "oxlint": "^1.94.0",
+    "typescript": "~7.0.2",
+    "vite": "^8.4.0"
+  }
+}
+
+import tailwindcss from '@tailwindcss/vite'
+import react from '@vitejs/plugin-react'
+import { defineConfig } from 'vite'
+
+export default defineConfig({
+  plugins: [react(), tailwindcss()],
+})
+
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#08101d" />
+    <meta
+      name="description"
+      content="Gioco web 3D realistico sui calci di punizione nel calcio con fisica effetto Magnus, 50 livelli carriera e campo di prova libero."
+    />
+    <title>Punizioni 3D — Calcio Broadcast</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,700&family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body class="bg-[#08101d] text-slate-100 antialiased selection:bg-emerald-500/30">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
+
+import { StrictMode } from 'react'
+import { createRoot } from 'react-dom/client'
+import './index.css'
+import App from './App.tsx'
+
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <App />
+  </StrictMode>,
+)
+
+@import "tailwindcss";
+
+@layer base {
+  html,
+  body,
+  #root {
+    width: 100%;
+    height: 100%;
+    height: 100dvh;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    background-color: #08101d;
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior: none;
+  }
+}
+
+.font-broadcast {
+  font-family: 'Barlow Condensed', system-ui, -apple-system, sans-serif;
+}
+
+.broadcast-panel {
+  background: rgba(9, 15, 26, 0.78);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow: 0 12px 32px -8px rgba(0, 0, 0, 0.55);
+}
+
+.broadcast-chip {
+  background: rgba(9, 15, 26, 0.72);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.touch-canvas {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+@keyframes bannerPop {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.92);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-banner-pop {
+  animation: bannerPop 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes swipeHintFloat {
+  0%,
+  100% {
+    transform: translateY(6px);
+    opacity: 0.55;
+  }
+  50% {
+    transform: translateY(-10px);
+    opacity: 1;
+  }
+}
+
+.animate-swipe-hint {
+  animation: swipeHintFloat 1.9s ease-in-out infinite;
+}
+
+.custom-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.custom-scroll::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.04);
+  border-radius: 999px;
+}
+.custom-scroll::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+}
+.custom-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.3);
+}
+
+
+export type KitPattern = 'stripes' | 'solid' | 'center-stripe' | 'sash' | 'hoops'
+
+export interface Club {
+  id: string
+  name: string
+  shortName: string
+  city: string
+  primary: string
+  secondary: string
+  accent: string
+  shorts: string
+  socks: string
+  textColor: string
+  pattern: KitPattern
+  gkPrimary: string
+  gkSecondary: string
+  crestType: 'stripes' | 'shield' | 'chevron' | 'diagonal' | 'circle'
+}
+
+export interface PlayerProfile {
+  firstName: string
+  lastName: string
+  clubId: string
+  muted: boolean
+}
+
+export type DifficultyTier = 'esordiente' | 'professionista' | 'veterano' | 'campione'
+
+export interface TargetSpot {
+  side: 'left' | 'right'
+  x: number
+  y: number
+  radius: number
+  bonusPoints: number
+}
+
+export interface LevelConfig {
+  id: number
+  tier: DifficultyTier
+  tierLabel: string
+  title: string
+  /** Ball coordinates on pitch: goal line z=0, field z>0 */
+  ballX: number
+  ballZ: number
+  /** Attempts granted for this level (3 to 5) */
+  attempts: number
+  /** Score required to complete the level (standard goal = 100, top corner / post-in = +30..+150) */
+  targetScore: number
+  /** Minimum goals required (usually matches targetScore/100 or bonus-assisted) */
+  targetGoals: number
+  wallCount: number
+  wallJumps: boolean
+  hasCrocodile: boolean
+  /** Goalkeeper skill from 0.15 (beginner) to 0.96 (champion) */
+  gkSkill: number
+  /** Whether GK makes an early anticipation step toward covered post */
+  gkAnticipates: boolean
+  /** Wind vector in m/s (x: positive = blowing right, z: positive = headwind toward shooter) */
+  windX: number
+  windZ: number
+  /** Whether wind varies slightly on each shot (Levels 41-50) */
+  variableWind: boolean
+  /** Bonus top-corner target rings ("7") */
+  targets: TargetSpot[]
+  /** Optional variation in ball position per shot within the level */
+  varyPosition?: boolean
+}
+
+export type GameScreen = 'onboarding' | 'playing'
+export type GameMode = 'career' | 'training'
+
+export type ShotPhase = 'ready' | 'runup' | 'flight' | 'resolved'
+
+export type ShotResultType =
+  | 'goal'
+  | 'top_corner'
+  | 'target_hit'
+  | 'post_in'
+  | 'saved'
+  | 'wall'
+  | 'post_out'
+  | 'miss'
+
+export interface ShotOutcome {
+  type: ShotResultType
+  isGoal: boolean
+  points: number
+  speedKmh: number
+  curveRpm: number
+  distanceMeters: number
+  hitPost: boolean
+  hitTarget: boolean
+  headline: string
+  subline: string
+}
+
+export interface SwipePoint {
+  x: number
+  y: number
+  t: number
+}
+
+export interface ShotCommand {
+  /** Normalized horizontal target across viewport/goal (-1.6 to +1.6) */
+  aimX: number
+  /** Normalized swipe power (0.15 to 1.0) */
+  power: number
+  /** Normalized loft factor (0.0 to 1.0) */
+  loft: number
+  /** Signed curve (-1 = left-to-right bend, +1 = right-to-left bend) */
+  curve: number
+  /** Initial swipe tangent angle bias (-1 to +1) so curved shots launch wide around the wall */
+  initialAngleBias: number
+}
+
+export interface CareerProgress {
+  unlockedLevel: number
+  stars: Record<number, number>
+  bestScores: Record<number, number>
+}
+
+export interface TrainingSettings {
+  ballX: number
+  ballZ: number
+  wallMode: 'off' | '3' | '5_croc'
+  windSpeed: number
+  windAngleDeg: number
+  showTargets: boolean
+  gkSkill: number
+}
+
+import type { Club } from './types'
+
+export const CLUBS: Club[] = [
+  {
+    id: 'milano-rosso',
+    name: 'AC Milano Rosso',
+    shortName: 'MIL',
+    city: 'Milano',
+    primary: '#c8102e',
+    secondary: '#141418',
+    accent: '#f5f5f5',
+    shorts: '#141418',
+    socks: '#141418',
+    textColor: '#ffffff',
+    pattern: 'stripes',
+    gkPrimary: '#eab308',
+    gkSecondary: '#1f2937',
+    crestType: 'stripes',
+  },
+  {
+    id: 'inter-blu',
+    name: 'FC Internazionale Blu',
+    shortName: 'INT',
+    city: 'Milano',
+    primary: '#0052b4',
+    secondary: '#11131a',
+    accent: '#d4af37',
+    shorts: '#11131a',
+    socks: '#11131a',
+    textColor: '#ffffff',
+    pattern: 'stripes',
+    gkPrimary: '#f97316',
+    gkSecondary: '#111827',
+    crestType: 'circle',
+  },
+  {
+    id: 'juventus-torino',
+    name: 'Juventus Torino',
+    shortName: 'TOR',
+    city: 'Torino',
+    primary: '#f4f6f8',
+    secondary: '#14161a',
+    accent: '#eab308',
+    shorts: '#14161a',
+    socks: '#f4f6f8',
+    textColor: '#eab308',
+    pattern: 'stripes',
+    gkPrimary: '#10b981',
+    gkSecondary: '#064e3b',
+    crestType: 'stripes',
+  },
+  {
+    id: 'roma-imperiale',
+    name: 'AS Roma Imperiale',
+    shortName: 'ROM',
+    city: 'Roma',
+    primary: '#8e1b2c',
+    secondary: '#f5a623',
+    accent: '#f5a623',
+    shorts: '#8e1b2c',
+    socks: '#8e1b2c',
+    textColor: '#ffd166',
+    pattern: 'solid',
+    gkPrimary: '#38bdf8',
+    gkSecondary: '#0c4a6e',
+    crestType: 'shield',
+  },
+  {
+    id: 'napoli-azzurra',
+    name: 'SSC Napoli Azzurra',
+    shortName: 'NAP',
+    city: 'Napoli',
+    primary: '#0ea5e9',
+    secondary: '#ffffff',
+    accent: '#0369a1',
+    shorts: '#ffffff',
+    socks: '#0ea5e9',
+    textColor: '#ffffff',
+    pattern: 'solid',
+    gkPrimary: '#1e293b',
+    gkSecondary: '#facc15',
+    crestType: 'circle',
+  },
+  {
+    id: 'real-castiglia',
+    name: 'Real Castiglia',
+    shortName: 'CAS',
+    city: 'Madrid',
+    primary: '#f8fafc',
+    secondary: '#d4af37',
+    accent: '#1e293b',
+    shorts: '#f8fafc',
+    socks: '#f8fafc',
+    textColor: '#1e293b',
+    pattern: 'solid',
+    gkPrimary: '#059669',
+    gkSecondary: '#064e3b',
+    crestType: 'shield',
+  },
+  {
+    id: 'fc-catalogna',
+    name: 'FC Catalogna',
+    shortName: 'CAT',
+    city: 'Barcellona',
+    primary: '#0b4da2',
+    secondary: '#9b1c31',
+    accent: '#facc15',
+    shorts: '#0b4da2',
+    socks: '#0b4da2',
+    textColor: '#fde047',
+    pattern: 'stripes',
+    gkPrimary: '#84cc16',
+    gkSecondary: '#1a2e05',
+    crestType: 'stripes',
+  },
+  {
+    id: 'baviera-monaco',
+    name: 'FC Baviera Monaco',
+    shortName: 'BAV',
+    city: 'Monaco',
+    primary: '#dc2626',
+    secondary: '#ffffff',
+    accent: '#1d4ed8',
+    shorts: '#dc2626',
+    socks: '#dc2626',
+    textColor: '#ffffff',
+    pattern: 'sash',
+    gkPrimary: '#0284c7',
+    gkSecondary: '#082f49',
+    crestType: 'diagonal',
+  },
+  {
+    id: 'manchester-rosso',
+    name: 'Manchester Rosso',
+    shortName: 'MAN',
+    city: 'Manchester',
+    primary: '#b91c1c',
+    secondary: '#ffffff',
+    accent: '#111827',
+    shorts: '#ffffff',
+    socks: '#111827',
+    textColor: '#ffffff',
+    pattern: 'solid',
+    gkPrimary: '#22c55e',
+    gkSecondary: '#14532d',
+    crestType: 'shield',
+  },
+  {
+    id: 'londra-blues',
+    name: 'Londra Blues',
+    shortName: 'LON',
+    city: 'Londra',
+    primary: '#1d4ed8',
+    secondary: '#ffffff',
+    accent: '#facc15',
+    shorts: '#1d4ed8',
+    socks: '#ffffff',
+    textColor: '#ffffff',
+    pattern: 'solid',
+    gkPrimary: '#f59e0b',
+    gkSecondary: '#78350f',
+    crestType: 'circle',
+  },
+  {
+    id: 'parigi-etoile',
+    name: 'Parigi Saint-Étoile',
+    shortName: 'PAR',
+    city: 'Parigi',
+    primary: '#0f2557',
+    secondary: '#dc2626',
+    accent: '#ffffff',
+    shorts: '#0f2557',
+    socks: '#0f2557',
+    textColor: '#ffffff',
+    pattern: 'center-stripe',
+    gkPrimary: '#eab308',
+    gkSecondary: '#1e293b',
+    crestType: 'chevron',
+  },
+  {
+    id: 'liverpool-mersey',
+    name: 'Liverpool Mersey',
+    shortName: 'LIV',
+    city: 'Liverpool',
+    primary: '#991b1b',
+    secondary: '#facc15',
+    accent: '#ffffff',
+    shorts: '#991b1b',
+    socks: '#991b1b',
+    textColor: '#ffffff',
+    pattern: 'hoops',
+    gkPrimary: '#06b6d4',
+    gkSecondary: '#164e63',
+    crestType: 'shield',
+  },
+]
+
+export function getClubById(id: string): Club {
+  return CLUBS.find((c) => c.id === id) ?? CLUBS[0]
+}
+
+export function getOpponentClub(playerClubId: string, seed = 1): Club {
+  const player = getClubById(playerClubId)
+  const isRed = (hex: string) => {
+    const r = parseInt(hex.slice(1, 3), 16)
+    const g = parseInt(hex.slice(3, 5), 16)
+    const b = parseInt(hex.slice(5, 7), 16)
+    return r > 140 && g < 80 && b < 90
+  }
+  const isBlue = (hex: string) => {
+    const r = parseInt(hex.slice(1, 3), 16)
+    const b = parseInt(hex.slice(5, 7), 16)
+    return b > 140 && r < 90
+  }
+  const isLight = (hex: string) => {
+    const r = parseInt(hex.slice(1, 3), 16)
+    const g = parseInt(hex.slice(3, 5), 16)
+    const b = parseInt(hex.slice(5, 7), 16)
+    return r + g + b > 600
+  }
+
+  const candidates = CLUBS.filter((c) => {
+    if (c.id === player.id) return false
+    if (isRed(player.primary) && isRed(c.primary)) return false
+    if (isBlue(player.primary) && isBlue(c.primary)) return false
+    if (isLight(player.primary) && isLight(c.primary)) return false
+    return true
+  })
+
+  const pool = candidates.length > 0 ? candidates : CLUBS.filter((c) => c.id !== player.id)
+  return pool[Math.abs(seed) % pool.length]
+}
+
+import type {
+  CareerProgress,
+  LevelConfig,
+  PlayerProfile,
+  TargetSpot,
+} from './types'
+
+const STORAGE_PROGRESS_KEY = 'punizioni3d_career_progress_v1'
+const STORAGE_PROFILE_KEY = 'punizioni3d_player_profile_v1'
+
+function seeded(n: number): number {
+  const x = Math.sin(n * 127.1 + 311.7) * 43758.5453
+  return x - Math.floor(x)
+}
+
+function makeCornerTargets(mode: 'left' | 'right' | 'both', bonus = 150): TargetSpot[] {
+  const list: TargetSpot[] = []
+  if (mode === 'left' || mode === 'both') {
+    list.push({ side: 'left', x: -2.92, y: 1.92, radius: 0.48, bonusPoints: bonus })
+  }
+  if (mode === 'right' || mode === 'both') {
+    list.push({ side: 'right', x: 2.92, y: 1.92, radius: 0.48, bonusPoints: bonus })
+  }
+  return list
+}
+
+function buildLevels(): LevelConfig[] {
+  const levels: LevelConfig[] = []
+
+  for (let id = 1; id <= 50; id++) {
+    // TIER 1: Levels 1–10
+    if (id <= 10) {
+      const t = (id - 1) / 9
+      const dist = 18.0 + t * 2.2
+      const sign = id % 2 === 0 ? 1 : -1
+      const ballX = id <= 3 ? 0 : sign * (1.0 + seeded(id * 3) * 2.6)
+      const ballZ = Math.sqrt(Math.max(280, dist * dist - ballX * ballX))
+      const attempts = id <= 4 ? 5 : id <= 8 ? 4 : 3
+      const targetGoals = id <= 3 ? 1 : 2
+      levels.push({
+        id,
+        tier: 'esordiente',
+        tierLabel: 'Esordiente',
+        title:
+          id === 1
+            ? 'Primo Calcio di Punizione'
+            : id === 10
+              ? 'Esame dal Limite'
+              : `Punizione Centrale ${id}`,
+        ballX: Number(ballX.toFixed(2)),
+        ballZ: Number(ballZ.toFixed(2)),
+        attempts,
+        targetGoals,
+        targetScore: targetGoals * 100,
+        wallCount: id <= 4 ? 2 : 3,
+        wallJumps: false,
+        hasCrocodile: false,
+        gkSkill: Number((0.18 + t * 0.16).toFixed(2)),
+        gkAnticipates: false,
+        windX: 0,
+        windZ: 0,
+        variableWind: false,
+        targets: [],
+        varyPosition: id >= 6,
+      })
+      continue
+    }
+
+    // TIER 2: Levels 11–25
+    if (id <= 25) {
+      const t = (id - 11) / 14
+      const dist = 19.5 + t * 4.5
+      const side = id % 2 === 0 ? 1 : -1
+      const lateral = 4.2 + seeded(id * 7) * 5.8
+      const ballX = side * lateral
+      const ballZ = Math.sqrt(Math.max(320, dist * dist - ballX * ballX))
+      const windMag = 1.4 + t * 3.0
+      const windDir = (id % 3 === 0 ? -1 : 1) * (0.75 + seeded(id * 11) * 0.25)
+      const attempts = id <= 18 ? 5 : 4
+      const targetGoals = id <= 16 ? 2 : 3
+      levels.push({
+        id,
+        tier: 'professionista',
+        tierLabel: 'Professionista',
+        title:
+          id === 11
+            ? 'Barriera che Salta'
+            : id === 25
+              ? 'Maestro del Giro'
+              : side < 0
+                ? `Mattonella Sinistra ${id - 10}`
+                : `Mattonella Destra ${id - 10}`,
+        ballX: Number(ballX.toFixed(2)),
+        ballZ: Number(ballZ.toFixed(2)),
+        attempts,
+        targetGoals,
+        targetScore: targetGoals * 100,
+        wallCount: id <= 18 ? 4 : 5,
+        wallJumps: true,
+        hasCrocodile: false,
+        gkSkill: Number((0.38 + t * 0.24).toFixed(2)),
+        gkAnticipates: false,
+        windX: Number((windMag * windDir).toFixed(1)),
+        windZ: Number(((seeded(id * 13) - 0.5) * 2.2).toFixed(1)),
+        variableWind: false,
+        targets: [],
+        varyPosition: id % 3 === 0,
+      })
+      continue
+    }
+
+    // TIER 3: Levels 26–40
+    if (id <= 40) {
+      const t = (id - 26) / 14
+      const dist = 24.0 + t * 6.0
+      const side = id % 3 === 0 ? 0 : id % 2 === 0 ? 1 : -1
+      const ballX = side === 0 ? (seeded(id * 5) - 0.5) * 3.5 : side * (4.5 + seeded(id * 9) * 6.8)
+      const ballZ = Math.sqrt(Math.max(480, dist * dist - ballX * ballX))
+      const windMag = 2.6 + t * 4.2
+      const windSign = seeded(id * 17) > 0.5 ? 1 : -1
+      const attempts = id <= 33 ? 5 : 4
+      const targetMode: 'left' | 'right' | 'both' =
+        id % 3 === 0 ? 'both' : ballX >= 0 ? 'left' : 'right'
+      const targetGoals = id <= 34 ? 2 : 3
+      const targetScore = targetGoals * 100 + (id >= 30 ? 100 : 50)
+
+      levels.push({
+        id,
+        tier: 'veterano',
+        tierLabel: 'Veterano',
+        title:
+          id === 26
+            ? 'Il Coccodrillo'
+            : id === 40
+              ? 'Precisione all’Incrocio'
+              : `Sfida al Sette #${id - 25}`,
+        ballX: Number(ballX.toFixed(2)),
+        ballZ: Number(ballZ.toFixed(2)),
+        attempts,
+        targetGoals,
+        targetScore,
+        wallCount: id <= 32 ? 4 : 5,
+        wallJumps: true,
+        hasCrocodile: true,
+        gkSkill: Number((0.64 + t * 0.16).toFixed(2)),
+        gkAnticipates: true,
+        windX: Number((windMag * windSign).toFixed(1)),
+        windZ: Number(((seeded(id * 19) - 0.5) * 3.5).toFixed(1)),
+        variableWind: false,
+        targets: makeCornerTargets(targetMode, 150),
+        varyPosition: true,
+      })
+      continue
+    }
+
+    // TIER 4: Levels 41–50
+    const t = (id - 41) / 9
+    const dist = 32.0 + t * 3.2
+    const side = id % 3 === 0 ? 0 : id % 2 === 0 ? 1 : -1
+    const ballX = side === 0 ? (seeded(id * 23) - 0.5) * 4.0 : side * (4.0 + seeded(id * 29) * 8.0)
+    const ballZ = Math.sqrt(Math.max(900, dist * dist - ballX * ballX))
+    const windMag = 5.5 + t * 5.0
+    const windSign = id % 2 === 0 ? 1 : -1
+    const attempts = id <= 46 ? 5 : 4
+    const targetGoals = id <= 45 ? 2 : 3
+    const targetScore = targetGoals * 100 + 150
+
+    levels.push({
+      id,
+      tier: 'campione',
+      tierLabel: 'Campione',
+      title:
+        id === 50
+          ? 'Finale di Coppa — 35 Metri'
+          : id === 41
+            ? 'Bomba dalla Distanza'
+            : `Leggenda ${id - 40}`,
+      ballX: Number(ballX.toFixed(2)),
+      ballZ: Number(ballZ.toFixed(2)),
+      attempts,
+      targetGoals,
+      targetScore,
+      wallCount: 5,
+      wallJumps: true,
+      hasCrocodile: true,
+      gkSkill: Number((0.83 + t * 0.13).toFixed(2)),
+      gkAnticipates: true,
+      windX: Number((windMag * windSign).toFixed(1)),
+      windZ: Number(((seeded(id * 31) - 0.5) * 5.0).toFixed(1)),
+      variableWind: true,
+      targets: makeCornerTargets('both', 180),
+      varyPosition: true,
+    })
+  }
+
+  return levels
+}
+
+export const LEVELS: LevelConfig[] = buildLevels()
+
+export function getLevelById(id: number): LevelConfig {
+  return LEVELS[Math.max(0, Math.min(LEVELS.length - 1, id - 1))]
+}
+
+export function loadCareerProgress(): CareerProgress {
+  try {
+    const raw = localStorage.getItem(STORAGE_PROGRESS_KEY)
+    if (!raw) return { unlockedLevel: 1, stars: {}, bestScores: {} }
+    const parsed = JSON.parse(raw) as Partial<CareerProgress>
+    return {
+      unlockedLevel: Math.max(1, Math.min(50, parsed.unlockedLevel ?? 1)),
+      stars: parsed.stars ?? {},
+      bestScores: parsed.bestScores ?? {},
+    }
+  } catch {
+    return { unlockedLevel: 1, stars: {}, bestScores: {} }
+  }
+}
+
+export function saveCareerProgress(progress: CareerProgress): void {
+  try {
+    localStorage.setItem(STORAGE_PROGRESS_KEY, JSON.stringify(progress))
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+export function loadPlayerProfile(): PlayerProfile {
+  try {
+    const raw = localStorage.getItem(STORAGE_PROFILE_KEY)
+    if (!raw) {
+      return {
+        firstName: 'Marco',
+        lastName: 'Rossi',
+        clubId: 'milano-rosso',
+        muted: false,
+      }
+    }
+    const parsed = JSON.parse(raw) as Partial<PlayerProfile>
+    return {
+      firstName: (parsed.firstName ?? 'Marco').slice(0, 14),
+      lastName: (parsed.lastName ?? 'Rossi').slice(0, 16),
+      clubId: parsed.clubId ?? 'milano-rosso',
+      muted: Boolean(parsed.muted),
+    }
+  } catch {
+    return {
+      firstName: 'Marco',
+      lastName: 'Rossi',
+      clubId: 'milano-rosso',
+      muted: false,
+    }
+  }
+}
+
+export function savePlayerProfile(profile: PlayerProfile): void {
+  try {
+    localStorage.setItem(STORAGE_PROFILE_KEY, JSON.stringify(profile))
+  } catch {
+    // ignore storage errors
+  }
+}
+
+class SoundEngine {
+  private ctx: AudioContext | null = null
+  private muted = false
+  private noiseBuffer: AudioBuffer | null = null
+
+  public setMuted(m: boolean) {
+    this.muted = m
+  }
+
+  public isMuted(): boolean {
+    return this.muted
+  }
+
+  private ensureContext(): AudioContext | null {
+    if (this.muted) return null
+    if (typeof window === 'undefined') return null
+    if (!this.ctx) {
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext })
+          .webkitAudioContext
+      if (!AudioCtx) return null
+      this.ctx = new AudioCtx()
+      this.noiseBuffer = this.createNoiseBuffer(this.ctx, 2.5)
+    }
+    if (this.ctx.state === 'suspended') {
+      void this.ctx.resume()
+    }
+    return this.ctx
+  }
+
+  public unlock() {
+    this.ensureContext()
+  }
+
+  private createNoiseBuffer(ctx: AudioContext, durationSec: number): AudioBuffer {
+    const sampleRate = ctx.sampleRate
+    const length = Math.floor(sampleRate * durationSec)
+    const buffer = ctx.createBuffer(1, length, sampleRate)
+    const data = buffer.getChannelData(0)
+    let b0 = 0
+    let b1 = 0
+    let b2 = 0
+    for (let i = 0; i < length; i++) {
+      const white = Math.random() * 2 - 1
+      b0 = 0.997 * b0 + white * 0.029
+      b1 = 0.985 * b1 + white * 0.032
+      b2 = 0.95 * b2 + white * 0.048
+      data[i] = Math.max(-1, Math.min(1, (b0 + b1 + b2 + white * 0.18) * 1.4))
+    }
+    return buffer
+  }
+
+  public playWhistle() {
+    const ctx = this.ensureContext()
+    if (!ctx) return
+    const now = ctx.currentTime
+
+    const osc1 = ctx.createOscillator()
+    const osc2 = ctx.createOscillator()
+    const lfo = ctx.createOscillator()
+    const lfoGain = ctx.createGain()
+    const gain = ctx.createGain()
+
+    osc1.type = 'sine'
+    osc2.type = 'triangle'
+    osc1.frequency.setValueAtTime(2820, now)
+    osc2.frequency.setValueAtTime(3090, now)
+
+    lfo.type = 'sine'
+    lfo.frequency.setValueAtTime(36, now)
+    lfoGain.gain.setValueAtTime(115, now)
+    lfo.connect(lfoGain)
+    lfoGain.connect(osc1.frequency)
+    lfoGain.connect(osc2.frequency)
+
+    gain.gain.setValueAtTime(0.0001, now)
+    gain.gain.linearRampToValueAtTime(0.11, now + 0.03)
+    gain.gain.setValueAtTime(0.1, now + 0.24)
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.36)
+
+    osc1.connect(gain)
+    osc2.connect(gain)
+    gain.connect(ctx.destination)
+
+    osc1.start(now)
+    osc2.start(now)
+    lfo.start(now)
+    osc1.stop(now + 0.38)
+    osc2.stop(now + 0.38)
+    lfo.stop(now + 0.38)
+  }
+
+  public playKick(power = 0.8) {
+    const ctx = this.ensureContext()
+    if (!ctx) return
+    const now = ctx.currentTime
+    const p = Math.max(0.35, Math.min(1.15, power))
+
+    const thump = ctx.createOscillator()
+    const thumpGain = ctx.createGain()
+    thump.type = 'sine'
+    thump.frequency.setValueAtTime(165 * p, now)
+    thump.frequency.exponentialRampToValueAtTime(42, now + 0.14)
+
+    thumpGain.gain.setValueAtTime(0.45 * p, now)
+    thumpGain.gain.exponentialRampToValueAtTime(0.001, now + 0.16)
+
+    thump.connect(thumpGain)
+    thumpGain.connect(ctx.destination)
+    thump.start(now)
+    thump.stop(now + 0.17)
+
+    if (this.noiseBuffer) {
+      const src = ctx.createBufferSource()
+      src.buffer = this.noiseBuffer
+      const filter = ctx.createBiquadFilter()
+      filter.type = 'bandpass'
+      filter.frequency.setValueAtTime(1100, now)
+      filter.Q.setValueAtTime(1.4, now)
+
+      const nGain = ctx.createGain()
+      nGain.gain.setValueAtTime(0.28 * p, now)
+      nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.065)
+
+      src.connect(filter)
+      filter.connect(nGain)
+      nGain.connect(ctx.destination)
+      src.start(now)
+      src.stop(now + 0.08)
+    }
+  }
+
+  public playPostHit() {
+    const ctx = this.ensureContext()
+    if (!ctx) return
+    const now = ctx.currentTime
+
+    const partials = [
+      { freq: 342, gain: 0.24, decay: 0.55 },
+      { freq: 728, gain: 0.18, decay: 0.42 },
+      { freq: 1185, gain: 0.13, decay: 0.34 },
+      { freq: 1890, gain: 0.08, decay: 0.22 },
+    ]
+
+    partials.forEach(({ freq, gain: gVal, decay }) => {
+      const osc = ctx.createOscillator()
+      const gain = ctx.createGain()
+      osc.type = 'triangle'
+      osc.frequency.setValueAtTime(freq, now)
+      osc.frequency.exponentialRampToValueAtTime(freq * 0.985, now + decay)
+
+      gain.gain.setValueAtTime(gVal, now)
+      gain.gain.exponentialRampToValueAtTime(0.0008, now + decay)
+
+      osc.connect(gain)
+      gain.connect(ctx.destination)
+      osc.start(now)
+      osc.stop(now + decay + 0.02)
+    })
+  }
+
+  public playDeflection(isGlove = false) {
+    const ctx = this.ensureContext()
+    if (!ctx) return
+    const now = ctx.currentTime
+
+    const osc = ctx.createOscillator()
+    const gain = ctx.createGain()
+    osc.type = 'sine'
+    osc.frequency.setValueAtTime(isGlove ? 190 : 120, now)
+    osc.frequency.exponentialRampToValueAtTime(48, now + 0.1)
+
+    gain.gain.setValueAtTime(isGlove ? 0.25 : 0.3, now)
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11)
+
+    osc.connect(gain)
+    gain.connect(ctx.destination)
+    osc.start(now)
+    osc.stop(now + 0.12)
+
+    if (this.noiseBuffer) {
+      const src = ctx.createBufferSource()
+      src.buffer = this.noiseBuffer
+      const filter = ctx.createBiquadFilter()
+      filter.type = 'bandpass'
+      filter.frequency.setValueAtTime(isGlove ? 1600 : 520, now)
+      const nGain = ctx.createGain()
+      nGain.gain.setValueAtTime(isGlove ? 0.22 : 0.18, now)
+      nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.08)
+      src.connect(filter)
+      filter.connect(nGain)
+      nGain.connect(ctx.destination)
+      src.start(now)
+      src.stop(now + 0.09)
+    }
+  }
+
+  public playNetSwish() {
+    const ctx = this.ensureContext()
+    if (!ctx || !this.noiseBuffer) return
+    const now = ctx.currentTime
+
+    const src = ctx.createBufferSource()
+    src.buffer = this.noiseBuffer
+    const filter = ctx.createBiquadFilter()
+    filter.type = 'bandpass'
+    filter.frequency.setValueAtTime(1950, now)
+    filter.frequency.exponentialRampToValueAtTime(650, now + 0.24)
+    filter.Q.setValueAtTime(1.1, now)
+
+    const gain = ctx.createGain()
+    gain.gain.setValueAtTime(0.001, now)
+    gain.gain.linearRampToValueAtTime(0.24, now + 0.03)
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28)
+
+    src.connect(filter)
+    filter.connect(gain)
+    gain.connect(ctx.destination)
+    src.start(now)
+    src.stop(now + 0.3)
+  }
+
+  public playGoalRoar(isSpecial = false) {
+    const ctx = this.ensureContext()
+    if (!ctx || !this.noiseBuffer) return
+    const now = ctx.currentTime
+
+    const src = ctx.createBufferSource()
+    src.buffer = this.noiseBuffer
+    src.loop = true
+
+    const low = ctx.createBiquadFilter()
+    low.type = 'bandpass'
+    low.frequency.setValueAtTime(520, now)
+    low.frequency.linearRampToValueAtTime(880, now + 0.45)
+    low.frequency.linearRampToValueAtTime(620, now + 2.2)
+    low.Q.setValueAtTime(0.75, now)
+
+    const gain = ctx.createGain()
+    gain.gain.setValueAtTime(0.001, now)
+    gain.gain.linearRampToValueAtTime(isSpecial ? 0.34 : 0.27, now + 0.22)
+    gain.gain.setValueAtTime(isSpecial ? 0.3 : 0.24, now + 1.05)
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 2.5)
+
+    src.connect(low)
+    low.connect(gain)
+    gain.connect(ctx.destination)
+    src.start(now)
+    src.stop(now + 2.55)
+
+    if (isSpecial) {
+      const notes = [587.33, 880, 1174.66]
+      notes.forEach((freq, idx) => {
+        const osc = ctx.createOscillator()
+        const g = ctx.createGain()
+        osc.type = 'triangle'
+        const start = now + idx * 0.065
+        osc.frequency.setValueAtTime(freq, start)
+        g.gain.setValueAtTime(0.001, start)
+        g.gain.linearRampToValueAtTime(0.11, start + 0.02)
+        g.gain.exponentialRampToValueAtTime(0.001, start + 0.42)
+        osc.connect(g)
+        g.connect(ctx.destination)
+        osc.start(start)
+        osc.stop(start + 0.45)
+      })
+    }
+  }
+
+  public playCrowdSigh() {
+    const ctx = this.ensureContext()
+    if (!ctx || !this.noiseBuffer) return
+    const now = ctx.currentTime
+
+    const src = ctx.createBufferSource()
+    src.buffer = this.noiseBuffer
+
+    const filter = ctx.createBiquadFilter()
+    filter.type = 'bandpass'
+    filter.frequency.setValueAtTime(680, now)
+    filter.frequency.exponentialRampToValueAtTime(340, now + 0.85)
+    filter.Q.setValueAtTime(1.5, now)
+
+    const gain = ctx.createGain()
+    gain.gain.setValueAtTime(0.001, now)
+    gain.gain.linearRampToValueAtTime(0.14, now + 0.12)
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.95)
+
+    src.connect(filter)
+    filter.connect(gain)
+    gain.connect(ctx.destination)
+    src.start(now)
+    src.stop(now + 1.0)
+  }
+}
+
+export const soundEngine = new SoundEngine()
+
+import * as THREE from 'three'
+import type { Club } from './types'
+
+export const PITCH_WIDTH = 76
+export const PITCH_DEPTH = 72
+export const PITCH_CENTER_Z = 24
+
+function worldToPitchUV(x: number, z: number, widthPx: number, heightPx: number) {
+  const u = (x + PITCH_WIDTH / 2) / PITCH_WIDTH
+  const v = (z - (PITCH_CENTER_Z - PITCH_DEPTH / 2)) / PITCH_DEPTH
+  return { px: u * widthPx, py: v * heightPx }
+}
+
+export function createPitchTexture(): THREE.CanvasTexture {
+  const W = 2048
+  const H = 2048
+  const canvas = document.createElement('canvas')
+  canvas.width = W
+  canvas.height = H
+  const ctx = canvas.getContext('2d')!
+
+  ctx.fillStyle = '#266b30'
+  ctx.fillRect(0, 0, W, H)
+
+  const stripeMeters = 5.5
+  for (let z = -12; z < 60; z += stripeMeters) {
+    const idx = Math.floor((z + 12) / stripeMeters)
+    const y0 = worldToPitchUV(0, z, W, H).py
+    const y1 = worldToPitchUV(0, z + stripeMeters, W, H).py
+    ctx.fillStyle = idx % 2 === 0 ? '#2b7635' : '#23632b'
+    ctx.fillRect(0, y0, W, y1 - y0 + 1)
+  }
+
+  for (let x = -34; x < 34; x += 6.8) {
+    const idx = Math.floor((x + 34) / 6.8)
+    if (idx % 2 === 0) {
+      const x0 = worldToPitchUV(x, 0, W, H).px
+      const x1 = worldToPitchUV(x + 6.8, 0, W, H).px
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.025)'
+      ctx.fillRect(x0, 0, x1 - x0, H)
+    }
+  }
+
+  for (let i = 0; i < 22000; i++) {
+    const gx = Math.random() * W
+    const gy = Math.random() * H
+    const bright = Math.random() > 0.5
+    ctx.fillStyle = bright ? 'rgba(180,240,160,0.045)' : 'rgba(10,35,14,0.05)'
+    ctx.fillRect(gx, gy, 2.5, 2.5)
+  }
+
+  const goalMouth = worldToPitchUV(0, 1.2, W, H)
+  const wearGrad = ctx.createRadialGradient(
+    goalMouth.px,
+    goalMouth.py,
+    10,
+    goalMouth.px,
+    goalMouth.py,
+    115,
+  )
+  wearGrad.addColorStop(0, 'rgba(122, 108, 62, 0.22)')
+  wearGrad.addColorStop(1, 'rgba(122, 108, 62, 0)')
+  ctx.fillStyle = wearGrad
+  ctx.fillRect(goalMouth.px - 130, goalMouth.py - 130, 260, 260)
+
+  const lineGoalY = worldToPitchUV(0, 0, W, H).py
+  const touchLeftX = worldToPitchUV(-34, 0, W, H).px
+  const touchRightX = worldToPitchUV(34, 0, W, H).px
+  ctx.fillStyle = 'rgba(14, 42, 22, 0.36)'
+  ctx.fillRect(0, 0, W, lineGoalY)
+  ctx.fillRect(0, 0, touchLeftX, H)
+  ctx.fillRect(touchRightX, 0, W - touchRightX, H)
+
+  ctx.strokeStyle = 'rgba(244, 248, 245, 0.92)'
+  ctx.fillStyle = 'rgba(244, 248, 245, 0.92)'
+  ctx.lineWidth = 5.5
+  ctx.lineCap = 'square'
+
+  const drawLine = (x1: number, z1: number, x2: number, z2: number) => {
+    const p1 = worldToPitchUV(x1, z1, W, H)
+    const p2 = worldToPitchUV(x2, z2, W, H)
+    ctx.beginPath()
+    ctx.moveTo(p1.px, p1.py)
+    ctx.lineTo(p2.px, p2.py)
+    ctx.stroke()
+  }
+
+  const drawRect = (xMin: number, zMin: number, xMax: number, zMax: number) => {
+    const p1 = worldToPitchUV(xMin, zMin, W, H)
+    const p2 = worldToPitchUV(xMax, zMax, W, H)
+    ctx.strokeRect(p1.px, p1.py, p2.px - p1.px, p2.py - p1.py)
+  }
+
+  drawLine(-34, 0, 34, 0)
+  drawLine(-34, 0, -34, 58)
+  drawLine(34, 0, 34, 58)
+  drawLine(-34, 52.5, 34, 52.5)
+  drawRect(-9.16, 0, 9.16, 5.5)
+  drawRect(-20.16, 0, 20.16, 16.5)
+
+  const penSpot = worldToPitchUV(0, 11, W, H)
+  ctx.beginPath()
+  ctx.arc(penSpot.px, penSpot.py, 6.5, 0, Math.PI * 2)
+  ctx.fill()
+
+  const pxPerMeterX = W / PITCH_WIDTH
+  const pxPerMeterZ = H / PITCH_DEPTH
+  const arcRadius = 9.15 * ((pxPerMeterX + pxPerMeterZ) * 0.5)
+  const cosTheta = (16.5 - 11) / 9.15
+  const halfAngle = Math.acos(cosTheta)
+  ctx.beginPath()
+  ctx.arc(
+    penSpot.px,
+    penSpot.py,
+    arcRadius,
+    Math.PI / 2 - halfAngle,
+    Math.PI / 2 + halfAngle,
+  )
+  ctx.stroke()
+
+  const centerSpot = worldToPitchUV(0, 52.5, W, H)
+  ctx.beginPath()
+  ctx.arc(centerSpot.px, centerSpot.py, arcRadius, Math.PI, Math.PI * 2)
+  ctx.stroke()
+
+  const texture = new THREE.CanvasTexture(canvas)
+  texture.colorSpace = THREE.SRGBColorSpace
+  texture.anisotropy = 8
+  texture.needsUpdate = true
+  return texture
+}
+
+function drawKitPattern(
+  ctx: CanvasRenderingContext2D,
+  W: number,
+  H: number,
+  club: Club,
+  isGoalkeeper: boolean,
+) {
+  const primary = isGoalkeeper ? club.gkPrimary : club.primary
+  const secondary = isGoalkeeper ? club.gkSecondary : club.secondary
+
+  ctx.fillStyle = primary
+  ctx.fillRect(0, 0, W, H)
+
+  if (isGoalkeeper) {
+    ctx.fillStyle = secondary
+    ctx.globalAlpha = 0.25
+    for (let y = 0; y < H; y += 64) {
+      ctx.beginPath()
+      ctx.moveTo(0, y + 32)
+      ctx.lineTo(W / 2, y)
+      ctx.lineTo(W, y + 32)
+      ctx.lineTo(W, y + 52)
+      ctx.lineTo(W / 2, y + 20)
+      ctx.lineTo(0, y + 52)
+      ctx.closePath()
+      ctx.fill()
+    }
+    ctx.globalAlpha = 1
+    return
+  }
+
+  switch (club.pattern) {
+    case 'stripes': {
+      const stripes = 7
+      const sw = W / stripes
+      ctx.fillStyle = secondary
+      for (let i = 0; i < stripes; i += 2) {
+        ctx.fillRect(i * sw, 0, sw, H)
+      }
+      break
+    }
+    case 'center-stripe': {
+      ctx.fillStyle = club.accent
+      ctx.fillRect(W * 0.37, 0, W * 0.26, H)
+      ctx.fillStyle = secondary
+      ctx.fillRect(W * 0.4, 0, W * 0.2, H)
+      break
+    }
+    case 'sash': {
+      ctx.fillStyle = secondary
+      ctx.beginPath()
+      ctx.moveTo(W * 0.72, 0)
+      ctx.lineTo(W, 0)
+      ctx.lineTo(W * 0.28, H)
+      ctx.lineTo(0, H)
+      ctx.closePath()
+      ctx.fill()
+      break
+    }
+    case 'hoops': {
+      ctx.fillStyle = secondary
+      ctx.globalAlpha = 0.22
+      for (let y = 40; y < H; y += 84) {
+        ctx.fillRect(0, y, W, 24)
+      }
+      ctx.globalAlpha = 1
+      break
+    }
+    case 'solid':
+    default: {
+      ctx.fillStyle = secondary
+      ctx.fillRect(0, 0, W, 26)
+      break
+    }
+  }
+
+  ctx.fillStyle = club.accent
+  ctx.fillRect(0, 0, W, 18)
+
+  const sideShade = ctx.createLinearGradient(0, 0, W, 0)
+  sideShade.addColorStop(0, 'rgba(0,0,0,0.28)')
+  sideShade.addColorStop(0.18, 'rgba(0,0,0,0)')
+  sideShade.addColorStop(0.82, 'rgba(0,0,0,0)')
+  sideShade.addColorStop(1, 'rgba(0,0,0,0.28)')
+  ctx.fillStyle = sideShade
+  ctx.fillRect(0, 0, W, H)
+}
+
+export function createJerseyBackTexture(
+  club: Club,
+  displayName: string,
+  jerseyNumber: string,
+  isGoalkeeper = false,
+): THREE.CanvasTexture {
+  const W = 512
+  const H = 512
+  const canvas = document.createElement('canvas')
+  canvas.width = W
+  canvas.height = H
+  const ctx = canvas.getContext('2d')!
+
+  drawKitPattern(ctx, W, H, club, isGoalkeeper)
+
+  if (!isGoalkeeper && club.pattern === 'stripes') {
+    ctx.fillStyle = 'rgba(0,0,0,0.18)'
+    ctx.fillRect(W * 0.08, H * 0.14, W * 0.84, H * 0.72)
+  }
+
+  const label = (displayName.trim() || 'ROSSI').toUpperCase().slice(0, 18)
+  const textFill = isGoalkeeper ? '#ffffff' : club.textColor
+  const strokeColor =
+    textFill.toLowerCase() === '#1e293b'
+      ? 'rgba(255,255,255,0.85)'
+      : 'rgba(8,12,20,0.88)'
+
+  const fontSize = label.length > 13 ? 42 : label.length > 9 ? 50 : 58
+  ctx.font = `800 ${fontSize}px "Barlow Condensed", "Arial Narrow", sans-serif`
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.lineJoin = 'round'
+  ctx.lineWidth = 8
+  ctx.strokeStyle = strokeColor
+  ctx.strokeText(label, W / 2, H * 0.24, W * 0.86)
+  ctx.fillStyle = textFill
+  ctx.fillText(label, W / 2, H * 0.24, W * 0.86)
+
+  ctx.font = '800 220px "Barlow Condensed", "Arial Narrow", sans-serif'
+  ctx.lineWidth = 12
+  ctx.strokeStyle = strokeColor
+  ctx.strokeText(jerseyNumber, W / 2, H * 0.61)
+  ctx.fillStyle = textFill
+  ctx.fillText(jerseyNumber, W / 2, H * 0.61)
+
+  const texture = new THREE.CanvasTexture(canvas)
+  texture.colorSpace = THREE.SRGBColorSpace
+  texture.anisotropy = 4
+  texture.needsUpdate = true
+  return texture
+}
+
+export function createJerseyFrontTexture(
+  club: Club,
+  isGoalkeeper = false,
+): THREE.CanvasTexture {
+  const W = 256
+  const H = 256
+  const canvas = document.createElement('canvas')
+  canvas.width = W
+  canvas.height = H
+  const ctx = canvas.getContext('2d')!
+
+  drawKitPattern(ctx, W, H, club, isGoalkeeper)
+
+  ctx.fillStyle = club.accent
+  ctx.beginPath()
+  ctx.arc(W * 0.68, H * 0.28, 16, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.fillStyle = isGoalkeeper ? club.gkSecondary : club.primary
+  ctx.beginPath()
+  ctx.arc(W * 0.68, H * 0.28, 11, 0, Math.PI * 2)
+  ctx.fill()
+
+  const texture = new THREE.CanvasTexture(canvas)
+  texture.colorSpace = THREE.SRGBColorSpace
+  texture.needsUpdate = true
+  return texture
+}
+
+export function createSoccerBallTexture(): THREE.CanvasTexture {
+  const W = 512
+  const H = 256
+  const canvas = document.createElement('canvas')
+  canvas.width = W
+  canvas.height = H
+  const ctx = canvas.getContext('2d')!
+
+  ctx.fillStyle = '#f3f6f8'
+  ctx.fillRect(0, 0, W, H)
+
+  ctx.strokeStyle = 'rgba(30, 41, 59, 0.22)'
+  ctx.lineWidth = 2
+  for (let x = 0; x <= W; x += 64) {
+    ctx.beginPath()
+    ctx.moveTo(x, 0)
+    ctx.lineTo(x, H)
+    ctx.stroke()
+  }
+  for (let y = 0; y <= H; y += 64) {
+    ctx.beginPath()
+    ctx.moveTo(0, y)
+    ctx.lineTo(W, y)
+    ctx.stroke()
+  }
+
+  const drawPentagon = (cx: number, cy: number, r: number, color: string) => {
+    ctx.fillStyle = color
+    ctx.beginPath()
+    for (let i = 0; i < 5; i++) {
+      const a = (i * Math.PI * 2) / 5 - Math.PI / 2
+      const px = cx + Math.cos(a) * r
+      const py = cy + Math.sin(a) * r
+      if (i === 0) ctx.moveTo(px, py)
+      else ctx.lineTo(px, py)
+    }
+    ctx.closePath()
+    ctx.fill()
+    ctx.strokeStyle = '#10b981'
+    ctx.lineWidth = 2.5
+    ctx.stroke()
+  }
+
+  ctx.fillStyle = '#0f172a'
+  ctx.fillRect(0, 0, W, 24)
+  ctx.fillRect(0, H - 24, W, 24)
+
+  for (let i = 0; i < 6; i++) {
+    drawPentagon((i + 0.5) * (W / 6), H * 0.31, 24, '#0f172a')
+    drawPentagon(i * (W / 6), H * 0.69, 24, '#0f172a')
+    drawPentagon((i + 0.5) * (W / 6), H * 0.69, 10, '#e11d48')
+  }
+
+  const texture = new THREE.CanvasTexture(canvas)
+  texture.colorSpace = THREE.SRGBColorSpace
+  texture.wrapS = THREE.RepeatWrapping
+  texture.needsUpdate = true
+  return texture
+}
+
+export function createAdBoardTexture(club: Club): THREE.CanvasTexture {
+  const W = 1024
+  const H = 128
+  const canvas = document.createElement('canvas')
+  canvas.width = W
+  canvas.height = H
+  const ctx = canvas.getContext('2d')!
+
+  const segments = [
+    { bg: '#0c1626', fg: '#ffffff', accent: '#10b981', text: 'PUNIZIONI 3D LIVE' },
+    { bg: club.primary, fg: club.textColor, accent: club.accent, text: club.name.toUpperCase() },
+    { bg: '#0f172a', fg: '#f8fafc', accent: '#f59e0b', text: 'STADIO ARENA HD' },
+    { bg: '#064e3b', fg: '#ecfdf5', accent: '#34d399', text: 'CALCIO EUROPEO' },
+  ]
+
+  const segW = W / segments.length
+  segments.forEach((seg, i) => {
+    const x0 = i * segW
+    ctx.fillStyle = seg.bg
+    ctx.fillRect(x0, 0, segW, H)
+
+    ctx.fillStyle = seg.accent
+    ctx.fillRect(x0, 0, segW, 8)
+    ctx.fillRect(x0, H - 8, segW, 8)
+
+    ctx.font = '800 34px "Barlow Condensed", sans-serif'
+    ctx.fillStyle = seg.fg
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillText(seg.text, x0 + segW / 2, H / 2)
+  })
+
+  const texture = new THREE.CanvasTexture(canvas)
+  texture.colorSpace = THREE.SRGBColorSpace
+  texture.wrapS = THREE.RepeatWrapping
+  texture.repeat.set(3, 1)
+  texture.needsUpdate = true
+  return texture
+}
